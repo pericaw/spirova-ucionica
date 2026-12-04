@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Adventski kalendar sa Špirom</title>
+    <!-- Učitavanje Tailwind CSS-a -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Učitavanje Google Fonta Nunito -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Nunito', Verdana, sans-serif;
+            background: radial-gradient(circle at top, #1e3a8a 0%, #0f172a 70%, #090d16 100%);
+            color: #f8fafc;
+            overflow-x: hidden;
+            min-height: 100vh;
+            user-select: none;
+        }
+
+        #snow-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .door-container {
+            perspective: 1000px;
+            aspect-ratio: 1 / 1;
+        }
+
+        .door-card {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.7s cubic-bezier(0.34, 1.56, 0.64, 1);
+            cursor: pointer;
+        }
+
+        .door-container.opened .door-front {
+            transform: rotateY(-115deg);
+        }
+
+        .door-front {
+            position: absolute;
+            inset: 0;
+            backface-visibility: hidden;
+            transform-origin: left center;
+            transition: transform 0.7s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease;
+            border-radius: 1.25rem;
+            z-index: 2;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 10px 20px -5px rgba(0, 0, 0, 0.4), inset 0 2px 4px rgba(255, 255, 255, 0.3);
+        }
+
+        .door-front:hover {
+            box-shadow: 0 15px 25px -5px rgba(251, 191, 36, 0.4), inset 0 2px 6px rgba(255, 255, 255, 0.5);
+        }
+
+        .door-inside {
+            position: absolute;
+            inset: 0;
+            border-radius: 1.25rem;
+            background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+            color: #1e293b;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 0.5rem;
+            box-shadow: inset 0 4px 10px rgba(0, 0, 0, 0.25);
+            z-index: 1;
+            border: 3px solid #f59e0b;
+        }
+
+        .snow-cap {
+            position: absolute;
+            top: -4px;
+            left: -2px;
+            right: -2px;
+            height: 18px;
+            background: #ffffff;
+            border-radius: 1.25rem 1.25rem 50% 50% / 12px 12px 8px 8px;
+            box-shadow: 0 3px 5px rgba(0,0,0,0.15);
+            pointer-events: none;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0) rotate(0deg); }
+            20% { transform: translateX(-8px) rotate(-3deg); }
+            40% { transform: translateX(8px) rotate(3deg); }
+            60% { transform: translateX(-6px) rotate(-2deg); }
+            80% { transform: translateX(6px) rotate(2deg); }
+        }
+
+        .shake-animation {
+            animation: shake 0.5s ease-in-out;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+
+        .spiro-float {
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes pulse-gold {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.7); }
+            50% { box-shadow: 0 0 0 12px rgba(251, 191, 36, 0); }
+        }
+
+        .today-highlight .door-front {
+            animation: pulse-gold 2s infinite;
+            border: 3px solid #fde047;
+        }
+
+        #confetti-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body class="relative antialiased selection:bg-amber-400 selection:text-slate-900">
+
+    <!-- Pozadinski snijeg -->
+    <canvas id="snow-canvas"></canvas>
+    <!-- Konfeti za proslavu -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- Gornja traka: zvuk i današnji datum -->
+    <div id="top-bar" class="relative z-20 bg-slate-900/80 backdrop-blur-md border-b border-slate-700/70 px-4 py-2.5">
+        <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2 sm:gap-3">
+                <a href="index.html" class="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold px-3.5 py-2 rounded-xl border border-slate-600 transition active:scale-95 text-sm sm:text-base" title="Natrag u Špirovu učionicu">
+                    <span class="text-lg">🏠</span>
+                    <span>Špirova učionica</span>
+                </a>
+                <button id="sound-toggle-btn" onclick="toggleSound()" class="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold px-3.5 py-2 rounded-xl border border-slate-600 transition active:scale-95 text-sm sm:text-base" title="Uključi ili isključi zvuk">
+                    <span id="sound-icon" class="text-lg">🔊</span>
+                    <span id="sound-label" class="hidden sm:inline">Zvuk uključen</span>
+                </button>
+                <div id="current-date-badge" class="text-xs sm:text-sm font-bold text-sky-200 bg-sky-950/80 px-3 py-2 rounded-xl border border-sky-800/60">
+                    📅 Danas je: <span id="display-date">...</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Glavno zaglavlje s maskotom Špirom -->
+    <header class="relative z-10 max-w-5xl mx-auto pt-6 pb-4 px-4 text-center">
+        <div class="inline-flex flex-col sm:flex-row items-center justify-center gap-4 bg-slate-800/60 backdrop-blur-md border-2 border-amber-400/40 rounded-3xl px-6 py-4 shadow-2xl">
+            <!-- SVG Maskota: Vesela zelena gusjenica Špiro u božićnoj kapici -->
+            <div class="spiro-float flex-shrink-0">
+                <svg width="115" height="90" viewBox="0 0 140 110" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Maskota Špiro gusjenica u božićnoj kapici">
+                    <circle cx="115" cy="78" r="14" fill="#2dd4bf" stroke="#0f766e" stroke-width="2.5"/>
+                    <circle cx="95" cy="74" r="16" fill="#fb923c" stroke="#9a3412" stroke-width="2.5"/>
+                    <circle cx="73" cy="76" r="17" fill="#f472b6" stroke="#9d174d" stroke-width="2.5"/>
+                    <path d="M70 92 L68 100 M80 92 L82 100 M93 89 L91 98 M102 89 L104 98 M113 91 L115 99" stroke="#9a3412" stroke-width="3.5" stroke-linecap="round"/>
+                    <circle cx="46" cy="64" r="24" fill="#2dd4bf" stroke="#0f766e" stroke-width="2.5"/>
+                    <circle cx="33" cy="69" r="4.5" fill="#f9a8d4" opacity="0.9"/>
+                    <circle cx="59" cy="69" r="4.5" fill="#f9a8d4" opacity="0.9"/>
+                    <circle cx="39" cy="59" r="4.5" fill="#ffffff"/>
+                    <circle cx="40" cy="59" r="2.5" fill="#0f172a"/>
+                    <circle cx="41" cy="58" r="1" fill="#ffffff"/>
+                    <circle cx="53" cy="59" r="4.5" fill="#ffffff"/>
+                    <circle cx="52" cy="59" r="2.5" fill="#0f172a"/>
+                    <circle cx="53" cy="58" r="1" fill="#ffffff"/>
+                    <path d="M39 71 Q46 79 53 71" stroke="#0f766e" stroke-width="3" stroke-linecap="round" fill="none"/>
+                    <path d="M24 46 C26 20, 62 12, 82 32 C72 34, 67 42, 68 46 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="2"/>
+                    <rect x="21" y="42" width="50" height="10" rx="5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+                    <circle cx="84" cy="33" r="7" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+                    <path d="M32 84 Q46 91 61 83" stroke="#dc2626" stroke-width="7" stroke-linecap="round"/>
+                    <path d="M55 85 L62 98" stroke="#dc2626" stroke-width="6" stroke-linecap="round"/>
+                    <path d="M55 85 L62 98" stroke="#fde047" stroke-width="2" stroke-dasharray="3 3" stroke-linecap="round"/>
+                </svg>
+            </div>
+
+            <div class="text-center sm:text-left">
+                <h1 class="text-2xl sm:text-4xl md:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-300 to-amber-400 drop-shadow-sm tracking-tight">
+                    Adventski kalendar sa Špirom
+                </h1>
+                <p class="text-sky-100 text-base sm:text-lg font-bold mt-1">
+                    20 dana dobrih djela, radosti i blagdanske čarolije (4. 12. – 23. 12.)
+                </p>
+                <div class="mt-2 inline-flex items-center gap-2 bg-slate-900/70 px-3.5 py-1 rounded-full border border-emerald-400/40 text-sm font-extrabold text-emerald-300">
+                    <span>⭐ Obavljeno zadataka:</span>
+                    <span id="completed-counter" class="text-white text-base">0 / 20</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Glavna mreža s 20 prozorčića -->
+    <main class="relative z-10 max-w-6xl mx-auto px-4 pb-16 pt-2">
+        <div id="calendar-grid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-4 sm:gap-5 md:gap-6">
+            <!-- Prozorčići se generiraju putem JavaScripta -->
+        </div>
+    </main>
+
+    <!-- Poruka (Toast) -->
+    <div id="toast-message" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 transform transition-all duration-300 translate-y-24 opacity-0 pointer-events-none w-[92%] max-w-md">
+        <div class="bg-slate-900/95 backdrop-blur-md border-2 border-amber-400 text-white px-5 py-4 rounded-2xl shadow-2xl flex items-center gap-3.5">
+            <span id="toast-icon" class="text-3xl flex-shrink-0">🔒</span>
+            <p id="toast-text" class="font-extrabold text-base sm:text-lg leading-snug text-amber-100">
+                Strpljenja! Ovaj se prozorčić otvara kasnije.
+            </p>
+        </div>
+    </div>
+
+    <!-- MODAL: Prikaz dnevnog zadatka -->
+    <div id="task-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm transition-opacity">
+        <div class="bg-gradient-to-b from-amber-50 to-orange-50 text-slate-900 w-full max-w-xl rounded-3xl border-4 border-amber-400 shadow-2xl overflow-hidden transform transition-all scale-95" id="task-modal-card">
+            <div class="bg-gradient-to-r from-red-600 to-red-700 px-6 py-4 flex items-center justify-between text-white border-b-4 border-amber-400">
+                <div class="flex items-center gap-3">
+                    <span class="bg-amber-300 text-red-900 font-black text-xl sm:text-2xl px-3.5 py-1 rounded-2xl shadow">
+                        <span id="modal-day-number">4</span>. 12.
+                    </span>
+                    <h2 id="modal-task-title" class="font-black text-lg sm:text-2xl tracking-tight">
+                        Današnji zadatak
+                    </h2>
+                </div>
+                <button onclick="closeTaskModal()" class="bg-red-800/80 hover:bg-red-900 text-white w-10 h-10 rounded-full flex items-center justify-center font-black text-xl transition active:scale-90" aria-label="Zatvori prozor">
+                    ✕
+                </button>
+            </div>
+
+            <div class="p-6 sm:p-8 text-center flex flex-col items-center">
+                <div id="modal-illustration" class="w-28 h-28 sm:w-32 sm:h-32 bg-white rounded-3xl shadow-md border-2 border-amber-200 flex items-center justify-center mb-5 p-3">
+                </div>
+
+                <p id="modal-task-text" class="text-xl sm:text-2xl font-extrabold text-slate-800 leading-relaxed mb-7">
+                    Tekst zadatka...
+                </p>
+
+                <button id="complete-task-btn" onclick="markTaskCompleted()" class="w-full sm:w-auto bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 text-white font-black text-xl sm:text-2xl px-8 py-4 rounded-2xl shadow-lg hover:shadow-xl transform transition active:scale-95 flex items-center justify-center gap-3 border-b-4 border-green-800">
+                    <span>Zadatak obavljen!</span>
+                    <span class="text-2xl">🎉</span>
+                </button>
+
+                <div id="already-completed-badge" class="hidden items-center gap-2 bg-emerald-100 text-emerald-800 border-2 border-emerald-400 font-black text-lg px-6 py-3 rounded-2xl">
+                    <span>✅ Bravo! Ovaj ste zadatak već uspješno obavili!</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * PODACI O ZADACIMA (20 dana: od 4. 12. do 23. 12.)
+         */
+        const ADVENT_TASKS = [
+            {
+                day: 4,
+                title: "Božićna pšenica",
+                text: "Posij pšenicu ili nacrtaj zelenu božićnu pšenicu i zaželi lijepu želju prijatelju iz klupe.",
+                color: "from-red-600 to-red-700",
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><rect x="25" y="65" width="50" height="25" rx="4" fill="#d97706"/><path d="M30 65 Q25 35 20 25 M40 65 Q38 30 35 18 M50 65 Q50 25 50 15 M60 65 Q62 30 65 18 M70 65 Q75 35 80 25" stroke="#16a34a" stroke-width="5" stroke-linecap="round" fill="none"/><path d="M25 75 H75" stroke="#dc2626" stroke-width="4"/></svg>`
+            },
+            {
+                day: 5,
+                title: "Pismo svetom Nikoli",
+                text: "Očisti svoje čizmice i napiši ili nacrtaj pismo svetom Nikoli o jednom dobrom djelu koje si učinio/la.",
+                color: "from-emerald-600 to-emerald-700",
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M35 20 H60 V60 C60 60 80 60 82 75 C84 85 75 88 65 88 H35 C28 88 25 82 25 75 V20 Z" fill="#dc2626"/><rect x="32" y="15" width="31" height="12" rx="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/><circle cx="72" cy="30" r="10" fill="#fde047"/><path d="M68 30 L71 33 L77 27" stroke="#ca8a04" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`
+            },
+            {
+                day: 6,
+                title: "Tajni pomagač",
+                text: "Budi nečiji tajni pomagač – pospremi igračke ili školski pribor bez da te itko zamoli.",
+                color: "from-sky-600 to-blue-700",
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><rect x="20" y="45" width="60" height="40" rx="8" fill="#f59e0b"/><path d="M15 45 H85 V35 H15 Z" fill="#d97706" rx="4"/><circle cx="38" cy="25" r="10" fill="#ef4444"/><rect x="55" y="18" width="14" height="17" rx="2" fill="#3b82f6"/><path d="M50 55 L53 62 L60 62 L54 67 L56 74 L50 69 L44 74 L46 67 L40 62 L47 62 Z" fill="#fef08a"/></svg>`
+            },
+            {
+                day: 7,
+                title: "Papirnata pahuljica",
+                text: "Izradi papirnatu snježnu pahuljicu i ukrasi prozor u učionici ili kod kuće.",
+                color: "from-indigo-600 to-indigo-700",
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><g stroke="#0284c7" stroke-width="5" stroke-linecap="round"><line x1="50" y1="12" x2="50" y2="88"/><line x1="12" y1="50" x2="88" y2="50"/><line x1="23" y1="23" x2="77" y2="77"/><line x1="77" y1="23" x2="23" y2="77"/><path d="M42 22 L50 30 L58 22 M42 78 L50 70 L58 78 M22 42 L30 50 L22 58 M78 42 L70 50 L78 58" fill="none" stroke-width="4"/></g></svg>`
+            },
+            {
+                day: 8,
+                title: "Tri lijepe riječi",
+                text: "Reci tri iskrene lijepe riječi nekome iz razreda i uljepšaj mu dan.",
+                color: "from-rose-600 to-red-700",
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M50 82 C50 82 18 60 18 37 C18 24 28 16 39 16 C45 16 48 20 50 24 C52 20 55 16 61 16 C72 16 82 24 82 37 C82 60 50 82 50 82 Z" fill="#f43f5e"/><circle cx="38" cy="34" r="4" fill="#ffe4e6" opacity="0.7"/></svg>`
+            },
+            {
+                day: 9,
+                title: "Prirodni ukras",
+                text: "Izradi mali božićni ukras od papira, vune ili prirodnih materijala (češera, grančica).",
+                color: "from-amber-600 to-orange-700",
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><ellipse cx="50" cy="56" rx="22" ry="28" fill="#78350f"/><path d="M32 45 Q50 55 68 45 M30 58 Q50 68 70 58 M35 70 Q50 78 65 70" stroke="#b45309" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M50 28 V14" stroke="#dc2626" stroke-width="4"/><circle cx="50" cy="14" r="4" fill="#dc2626"/></svg>`
+            },
+            {
+                day: 10,
+                title: "Postavljanje stola",
+                text: "Pomozi kod kuće postaviti stol za ručak ili večeru.",
+                color: "from-emerald-600 to-teal-700",
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="50" cy="52" r="26" fill="#e2e8f0" stroke="#94a3b8" stroke-width="3"/><circle cx="50" cy="52" r="17" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/><path d="M16 32 V72 M12 32 V46 M20 32 V46" stroke="#64748b" stroke-width="3.5" stroke-linecap="round"/><path d="M84 32 V72 M84 32 C89 32 89 48 84 48" stroke="#64748b" stroke-width="3.5" stroke-linecap="round" fill="none"/></svg>`
+            },
+            {
+                day: 11,
+                title: "Čestitka od srca",
+                text: "Nacrtaj blagdansku čestitku i pokloni je nekome tko se danas čini tužan ili usamljen.",
+                color: "from-red-600 to-rose-700",
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><rect x="16" y="26" width="68" height="48" rx="6" fill="#fef08a" stroke="#eab308" stroke-width="3"/><path d="M16 28 L50 54 L84 28" stroke="#eab308" stroke-width="3" fill="none"/><path d="M50 64 C50 64 38 55 38 47 C38 42 42 39 46 39 C48 39 49 41 50 42 C51 41 52 39 54 39 C58 39 62 42 62 47 C62 55 50 64 50 64 Z" fill="#dc2626"/></svg>`
+            },
+            {
+                day: 12,
+                title: "Daruj radost",
+                text: "Odvoji jednu igračku ili slikovnicu koju više ne koristiš i daruj je nekome kome će donijeti radost.",
+                color: "from-purple-600 to-indigo-700",
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><rect x="22" y="42" width="56" height="42" rx="5" fill="#dc2626"/><rect x="18" y="32" width="64" height="12" rx="3" fill="#ef4444"/><rect x="45" y="32" width="10" height="52" fill="#facc15"/><path d="M50 32 C38 15 25 25 45 32 M50 32 C62 15 75 25 55 32" stroke="#facc15" stroke-width="4" fill="none"/></svg>`
+            },
+            {
+                day: 13,
+                title: "Lančić svete Lucije",
+                text: "Na dan svete Lucije napravi mali lančić od papira u boji za razredni ili kućni bor.",
+                color: "from-amber-500 to-amber-700",
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><rect x="14" y="38" width="28" height="16" rx="8" stroke="#dc2626" stroke-width="6" fill="none"/><rect x="36" y="44" width="28" height="16" rx="8" stroke="#16a34a" stroke-width="6" fill="none"/><rect x="58" y="38" width="28" height="16" rx="8" stroke="#eab308" stroke-width="6" fill="none"/></svg>`
+            },
+            {
+                day: 14,
+                title: "Obiteljski zagrljaj",
+                text: "Zagrli članove svoje obitelji i reci im zašto ih voliš.",
+                color: "from-pink-600 to-rose-700",
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="38" cy="34" r="11" fill="#f59e0b"/><circle cx="62" cy="38" r="10" fill="#ec4899"/><path d="M22 76 C22 55 54 55 54 76" fill="#3b82f6"/><path d="M48 76 C48 58 76 58 76 76" fill="#10b981"/><path d="M50 24 C50 24 43 18 43 14 C43 11 46 9 48 9 C49 9 50 10 50 11 C50 10 51 9 52 9 C54 9 57 11 57 14 C57 18 50 24 50 24 Z" fill="#ef4444"/></svg>`
+            },
+            {
+                day: 15,
+                title: "Prijatelji ptičica",
+                text: "Nahrani ptičice u dvorištu ili parku mrvicama ili sjemenkama.",
+                color: "from-sky-600 to-cyan-700",
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M30 58 C30 40 55 35 68 48 L82 44 L73 56 C73 72 50 76 35 68 L20 74 Z" fill="#0284c7"/><circle cx="60" cy="48" r="2.5" fill="#0f172a"/><path d="M72 52 L82 54 L72 57 Z" fill="#f59e0b"/><circle cx="35" cy="82" r="2.5" fill="#d97706"/><circle cx="48" cy="84" r="2.5" fill="#d97706"/><circle cx="60" cy="82" r="2.5" fill="#d97706"/></svg>`
+            },
+            {
+                day: 16,
+                title: "Zimski straničnik",
+                text: "Izradi straničnik (bookmark) s zimskim motivom i pokloni ga prijatelju.",
+                color: "from-blue-600 to-indigo-700",
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M34 16 H66 V84 L50 70 L34 84 Z" fill="#3b82f6" stroke="#1d4ed8" stroke-width="3"/><circle cx="50" cy="38" r="9" fill="#ffffff"/><path d="M50 52 L52 57 L57 57 L53 60 L54 65 L50 62 L46 65 L47 60 L43 57 L48 57 Z" fill="#fde047"/></svg>`
+            },
+            {
+                day: 17,
+                title: "Svi u igru!",
+                text: "Budi posebno pažljiv/a u igri – pozovi u igru nekoga tko stoji sa strane.",
+                color: "from-emerald-600 to-green-700",
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="32" cy="40" r="12" fill="#facc15"/><circle cx="68" cy="40" r="12" fill="#4ade80"/><path d="M27 38 H29 M35 38 H37 M28 44 Q32 48 36 44" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round" fill="none"/><path d="M63 38 H65 M71 38 H73 M64 44 Q68 48 72 44" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round" fill="none"/><path d="M36 62 Q50 75 64 62" stroke="#f97316" stroke-width="5" stroke-linecap="round" fill="none"/></svg>`
+            },
+            {
+                day: 18,
+                title: "Ukras za bor",
+                text: "Napravi ukras za bor od slanog tijesta ili kartona i ukrasi ga bojama.",
+                color: "from-red-600 to-red-800",
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><rect x="44" y="16" width="12" height="8" rx="2" fill="#eab308"/><circle cx="50" cy="54" r="28" fill="#ef4444"/><path d="M24 50 Q50 62 76 50" stroke="#fde047" stroke-width="4" fill="none"/><circle cx="40" cy="40" r="3.5" fill="#ffffff"/><circle cx="60" cy="42" r="3.5" fill="#ffffff"/><circle cx="50" cy="68" r="3.5" fill="#ffffff"/></svg>`
+            },
+            {
+                day: 19,
+                title: "Pomoć starijima",
+                text: "Pomozi starijoj osobi (baki, djedu ili susjedu) – ponesi vrećicu, dodaj papuče ili ih razveseli pjesmom.",
+                color: "from-teal-600 to-emerald-700",
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="50" cy="34" r="16" fill="#fde68a"/><path d="M34 32 C34 18 66 18 66 32" fill="#e2e8f0"/><circle cx="44" cy="34" r="4" stroke="#475569" stroke-width="2" fill="none"/><circle cx="56" cy="34" r="4" stroke="#475569" stroke-width="2" fill="none"/><line x1="48" y1="34" x2="52" y2="34" stroke="#475569" stroke-width="2"/><path d="M45 42 Q50 46 55 42" stroke="#0f172a" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M28 78 C28 56 72 56 72 78" fill="#8b5cf6"/></svg>`
+            },
+            {
+                day: 20,
+                title: "Srce zahvalnosti",
+                text: "Napiši ili nacrtaj na papirić za što si sve zahvalan/na ove godine.",
+                color: "from-amber-600 to-yellow-600",
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><rect x="24" y="18" width="52" height="64" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="3"/><line x1="34" y1="34" x2="66" y2="34" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/><line x1="34" y1="46" x2="60" y2="46" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/><path d="M50 72 C50 72 39 63 39 56 C39 52 42 49 46 49 C48 49 49 51 50 52 C51 51 52 49 54 49 C58 49 61 52 61 56 C61 63 50 72 50 72 Z" fill="#f59e0b"/></svg>`
+            },
+            {
+                day: 21,
+                title: "Božićna pjesma",
+                text: "Otpjevaj svoju najdražu božićnu pjesmu s obitelji ili prijateljima.",
+                color: "from-indigo-600 to-purple-700",
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="34" cy="70" r="10" fill="#ec4899"/><circle cx="68" cy="62" r="10" fill="#8b5cf6"/><path d="M42 70 V28 L76 20 V62" stroke="#6366f1" stroke-width="6" fill="none" stroke-linejoin="round"/></svg>`
+            },
+            {
+                day: 22,
+                title: "Zvjezdica mira",
+                text: "Izradi malu zvjezdicu od papira i napiši na nju želju za mir i radost u svijetu.",
+                color: "from-yellow-500 to-amber-600",
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><polygon points="50,12 61,38 89,40 68,58 74,85 50,70 26,85 32,58 11,40 39,38" fill="#facc15" stroke="#ca8a04" stroke-width="3" stroke-linejoin="round"/><circle cx="44" cy="46" r="2.5" fill="#0f172a"/><circle cx="56" cy="46" r="2.5" fill="#0f172a"/><path d="M46 54 Q50 58 54 54" stroke="#0f172a" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`
+            },
+            {
+                day: 23,
+                title: "Uredna torba i stol",
+                text: "Pospremi svoju školsku torbu i radni stol kako bi blagdani počeli u redu i veselju!",
+                color: "from-red-600 to-emerald-700",
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><rect x="26" y="34" width="48" height="48" rx="10" fill="#2563eb"/><path d="M38 34 V24 C38 18 62 18 62 24 V34" stroke="#1d4ed8" stroke-width="5" fill="none"/><rect x="34" y="54" width="32" height="20" rx="4" fill="#60a5fa"/><circle cx="50" cy="46" r="4" fill="#fde047"/></svg>`
+            }
+        ];
+
+        // Stanje aplikacije
+        let soundEnabled = true;
+        let openedDoors = [];
+        let completedTasks = [];
+        let activeModalDay = null;
+        let audioCtx = null;
+
+        function loadProgress() {
+            try {
+                const savedOpened = localStorage.getItem('spiro_advent_opened');
+                const savedCompleted = localStorage.getItem('spiro_advent_completed');
+                if (savedOpened) openedDoors = JSON.parse(savedOpened);
+                if (savedCompleted) completedTasks = JSON.parse(savedCompleted);
+            } catch (e) {
+                console.warn('Nije moguće učitati napredak:', e);
+            }
+        }
+
+        function saveProgress() {
+            try {
+                localStorage.setItem('spiro_advent_opened', JSON.stringify(openedDoors));
+                localStorage.setItem('spiro_advent_completed', JSON.stringify(completedTasks));
+            } catch (e) {
+                console.warn('Nije moguće spremiti napredak:', e);
+            }
+            updateCounter();
+        }
+
+        function updateCounter() {
+            document.getElementById('completed-counter').textContent = `${completedTasks.length} / 20`;
+        }
+
+        /**
+         * PROVJERA DATUMA:
+         * Prozorčić s datumom D otvara se tek kada nastupi taj dan u prosincu.
+         * Do 3. 12. svi su zaključani, a nakon prosinca otključani su svi.
+         */
+        function isDoorUnlocked(doorDay) {
+            const now = new Date();
+            const month = now.getMonth(); // 0 = siječanj, 10 = studeni, 11 = prosinac
+            const date = now.getDate();
+
+            if (month === 10) {
+                return false;
+            }
+            if (month === 11) {
+                return date >= 4 && date >= doorDay;
+            }
+            return true;
+        }
+
+        function isTodayDoor(doorDay) {
+            const now = new Date();
+            return now.getMonth() === 11 && now.getDate() === doorDay;
+        }
+
+        function displayCurrentDate() {
+            const now = new Date();
+            const months = [
+                'siječnja', 'veljače', 'ožujka', 'travnja', 'svibnja', 'lipnja',
+                'srpnja', 'kolovoza', 'rujna', 'listopada', 'studenoga', 'prosinca'
+            ];
+            const formatted = `${now.getDate()}. ${months[now.getMonth()]}`;
+            document.getElementById('display-date').textContent = formatted;
+        }
+
+        /**
+         * WEB AUDIO API - zvukovi bez vanjskih datoteka
+         */
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) {
+                    audioCtx = new AudioContext();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playOpenSound() {
+            if (!soundEnabled) return;
+            initAudio();
+            if (!audioCtx) return;
+
+            const notes = [523.25, 659.25, 783.99, 1046.50];
+            notes.forEach((freq, idx) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime + idx * 0.08);
+
+                gain.gain.setValueAtTime(0.01, audioCtx.currentTime + idx * 0.08);
+                gain.gain.exponentialRampToValueAtTime(0.22, audioCtx.currentTime + idx * 0.08 + 0.03);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + idx * 0.08 + 0.45);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                osc.start(audioCtx.currentTime + idx * 0.08);
+                osc.stop(audioCtx.currentTime + idx * 0.08 + 0.46);
+            });
+        }
+
+        function playLockedSound() {
+            if (!soundEnabled) return;
+            initAudio();
+            if (!audioCtx) return;
+
+            const now = audioCtx.currentTime;
+            const osc1 = audioCtx.createOscillator();
+            const gain1 = audioCtx.createGain();
+            osc1.type = 'sine';
+            osc1.frequency.setValueAtTime(320, now);
+            osc1.frequency.exponentialRampToValueAtTime(240, now + 0.15);
+            gain1.gain.setValueAtTime(0.18, now);
+            gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+            osc1.connect(gain1);
+            gain1.connect(audioCtx.destination);
+            osc1.start(now);
+            osc1.stop(now + 0.17);
+
+            const osc2 = audioCtx.createOscillator();
+            const gain2 = audioCtx.createGain();
+            osc2.type = 'sine';
+            osc2.frequency.setValueAtTime(240, now + 0.16);
+            osc2.frequency.exponentialRampToValueAtTime(180, now + 0.34);
+            gain2.gain.setValueAtTime(0.18, now + 0.16);
+            gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+            osc2.connect(gain2);
+            gain2.connect(audioCtx.destination);
+            osc2.start(now + 0.16);
+            osc2.stop(now + 0.36);
+        }
+
+        function playSuccessFanfare() {
+            if (!soundEnabled) return;
+            initAudio();
+            if (!audioCtx) return;
+
+            const melody = [
+                { freq: 523.25, time: 0.00, dur: 0.14 },
+                { freq: 659.25, time: 0.14, dur: 0.14 },
+                { freq: 783.99, time: 0.28, dur: 0.14 },
+                { freq: 1046.50, time: 0.42, dur: 0.45 },
+                { freq: 783.99, time: 0.62, dur: 0.14 },
+                { freq: 1046.50, time: 0.78, dur: 0.60 }
+            ];
+
+            melody.forEach(note => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(note.freq, audioCtx.currentTime + note.time);
+
+                gain.gain.setValueAtTime(0.01, audioCtx.currentTime + note.time);
+                gain.gain.exponentialRampToValueAtTime(0.25, audioCtx.currentTime + note.time + 0.03);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + note.time + note.dur);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                osc.start(audioCtx.currentTime + note.time);
+                osc.stop(audioCtx.currentTime + note.time + note.dur + 0.02);
+            });
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('sound-icon');
+            const label = document.getElementById('sound-label');
+            if (soundEnabled) {
+                icon.textContent = '🔊';
+                label.textContent = 'Zvuk uključen';
+                playOpenSound();
+            } else {
+                icon.textContent = '🔇';
+                label.textContent = 'Zvuk isključen';
+            }
+        }
+
+        // Prikaz obavijesti (Toast)
+        let toastTimeout = null;
+        function showToast(icon, message) {
+            const toast = document.getElementById('toast-message');
+            document.getElementById('toast-icon').textContent = icon;
+            document.getElementById('toast-text').textContent = message;
+
+            toast.classList.remove('translate-y-24', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('translate-y-24', 'opacity-0');
+                toast.classList.remove('translate-y-0', 'opacity-100');
+            }, 3400);
+        }
+
+        /**
+         * ISCRTAVANJE KALENDARA (20 prozorčića)
+         */
+        function renderCalendar() {
+            const grid = document.getElementById('calendar-grid');
+            grid.innerHTML = '';
+
+            ADVENT_TASKS.forEach(task => {
+                const unlocked = isDoorUnlocked(task.day);
+                const isOpened = openedDoors.includes(task.day) && unlocked;
+                const isCompleted = completedTasks.includes(task.day);
+                const isToday = isTodayDoor(task.day);
+
+                const container = document.createElement('div');
+                container.id = `door-container-${task.day}`;
+                container.className = `door-container ${isOpened ? 'opened' : ''} ${isToday ? 'today-highlight' : ''}`;
+
+                let lockBadge = '';
+                if (!unlocked) {
+                    lockBadge = `<span class="absolute bottom-2.5 right-2.5 text-sm sm:text-base bg-slate-900/50 px-2 py-0.5 rounded-full text-amber-200/90" title="Zaključano do ${task.day}. 12.">🔒</span>`;
+                } else if (isCompleted) {
+                    lockBadge = `<span class="absolute bottom-2.5 right-2.5 text-base sm:text-lg bg-emerald-500 text-white w-7 h-7 rounded-full flex items-center justify-center shadow" title="Zadatak obavljen">✓</span>`;
+                } else if (isToday) {
+                    lockBadge = `<span class="absolute bottom-2 text-[11px] sm:text-xs font-black uppercase tracking-wider bg-amber-300 text-slate-950 px-2.5 py-0.5 rounded-full shadow">Danas!</span>`;
+                }
+
+                // Sadržaj zadatka ugrađuje se u prozorčić tek kad je otključan,
+                // pa se zaključani zadaci ne mogu vidjeti ni pregledom koda stranice.
+                const insideContent = unlocked ? `
+                        <div class="door-inside">
+                            <div class="w-12 h-12 sm:w-14 sm:h-14 mb-1">
+                                ${task.svg}
+                            </div>
+                            <span class="text-xs sm:text-sm font-black text-center text-slate-800 leading-tight line-clamp-2 px-1">
+                                ${task.title}
+                            </span>
+                            ${isCompleted
+                                ? '<span class="mt-1 text-[11px] font-extrabold bg-emerald-600 text-white px-2 py-0.5 rounded-full">Obavljeno ⭐</span>'
+                                : '<span class="mt-1 text-[11px] font-extrabold bg-amber-500 text-slate-950 px-2 py-0.5 rounded-full">Otvori zadatak</span>'
+                            }
+                        </div>` : `<div class="door-inside"></div>`;
+
+                container.innerHTML = `
+                    <div class="door-card" onclick="handleDoorClick(${task.day})">
+                        ${insideContent}
+                        <div class="door-front bg-gradient-to-br ${task.color} border-2 ${unlocked ? 'border-amber-300/80' : 'border-white/25 opacity-90'}">
+                            <div class="snow-cap"></div>
+                            <span class="text-3xl sm:text-4xl md:text-5xl font-black text-white drop-shadow-[0_3px_3px_rgba(0,0,0,0.45)]">
+                                ${task.day}. 12.
+                            </span>
+                            ${lockBadge}
+                        </div>
+                    </div>
+                `;
+
+                grid.appendChild(container);
+            });
+        }
+
+        function handleDoorClick(day) {
+            const unlocked = isDoorUnlocked(day);
+            const container = document.getElementById(`door-container-${day}`);
+
+            if (!unlocked) {
+                playLockedSound();
+                container.classList.remove('shake-animation');
+                void container.offsetWidth;
+                container.classList.add('shake-animation');
+
+                showToast('🔒', `Strpljenja! Ovaj se prozorčić otvara tek ${day}. 12.!`);
+                return;
+            }
+
+            const alreadyOpened = openedDoors.includes(day);
+            if (!alreadyOpened) {
+                openedDoors.push(day);
+                saveProgress();
+                container.classList.add('opened');
+                playOpenSound();
+                triggerConfetti(35);
+
+                setTimeout(() => {
+                    openTaskModal(day);
+                }, 550);
+            } else {
+                playOpenSound();
+                openTaskModal(day);
+            }
+        }
+
+        function openTaskModal(day) {
+            if (!isDoorUnlocked(day)) return;
+            const task = ADVENT_TASKS.find(t => t.day === day);
+            if (!task) return;
+
+            activeModalDay = day;
+            document.getElementById('modal-day-number').textContent = task.day;
+            document.getElementById('modal-task-title').textContent = task.title;
+            document.getElementById('modal-illustration').innerHTML = task.svg;
+            document.getElementById('modal-task-text').textContent = task.text;
+
+            const isCompleted = completedTasks.includes(day);
+            const completeBtn = document.getElementById('complete-task-btn');
+            const alreadyBadge = document.getElementById('already-completed-badge');
+
+            if (isCompleted) {
+                completeBtn.classList.add('hidden');
+                alreadyBadge.classList.remove('hidden');
+                alreadyBadge.classList.add('flex');
+            } else {
+                completeBtn.classList.remove('hidden');
+                alreadyBadge.classList.add('hidden');
+                alreadyBadge.classList.remove('flex');
+            }
+
+            const modal = document.getElementById('task-modal');
+            const card = document.getElementById('task-modal-card');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => {
+                card.classList.remove('scale-95');
+                card.classList.add('scale-100');
+            }, 10);
+        }
+
+        function closeTaskModal() {
+            const modal = document.getElementById('task-modal');
+            const card = document.getElementById('task-modal-card');
+            card.classList.remove('scale-100');
+            card.classList.add('scale-95');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }, 150);
+        }
+
+        function markTaskCompleted() {
+            if (!activeModalDay) return;
+
+            if (!completedTasks.includes(activeModalDay)) {
+                completedTasks.push(activeModalDay);
+                saveProgress();
+            }
+
+            playSuccessFanfare();
+            triggerConfetti(110);
+            renderCalendar();
+
+            document.getElementById('complete-task-btn').classList.add('hidden');
+            const alreadyBadge = document.getElementById('already-completed-badge');
+            alreadyBadge.classList.remove('hidden');
+            alreadyBadge.classList.add('flex');
+
+            showToast('🎉', `Bravo! Zadatak za ${activeModalDay}. 12. je uspješno obavljen!`);
+        }
+
+        window.addEventListener('click', (e) => {
+            const taskModal = document.getElementById('task-modal');
+            if (e.target === taskModal) closeTaskModal();
+        });
+
+        /**
+         * ANIMACIJA SNIJEGA U POZADINI (Canvas)
+         */
+        const snowCanvas = document.getElementById('snow-canvas');
+        const snowCtx = snowCanvas.getContext('2d');
+        let snowflakes = [];
+
+        function resizeSnowCanvas() {
+            snowCanvas.width = window.innerWidth;
+            snowCanvas.height = window.innerHeight;
+        }
+
+        function initSnow() {
+            resizeSnowCanvas();
+            snowflakes = [];
+            const count = Math.min(90, Math.floor(window.innerWidth / 14));
+            for (let i = 0; i < count; i++) {
+                snowflakes.push({
+                    x: Math.random() * snowCanvas.width,
+                    y: Math.random() * snowCanvas.height,
+                    radius: Math.random() * 3.2 + 1.2,
+                    speedY: Math.random() * 1.1 + 0.4,
+                    speedX: Math.random() * 0.6 - 0.3,
+                    opacity: Math.random() * 0.6 + 0.3
+                });
+            }
+        }
+
+        function animateSnow() {
+            snowCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+            snowflakes.forEach(flake => {
+                snowCtx.beginPath();
+                snowCtx.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
+                snowCtx.fillStyle = `rgba(255, 255, 255, ${flake.opacity})`;
+                snowCtx.fill();
+
+                flake.y += flake.speedY;
+                flake.x += flake.speedX;
+
+                if (flake.y > snowCanvas.height) {
+                    flake.y = -5;
+                    flake.x = Math.random() * snowCanvas.width;
+                }
+                if (flake.x > snowCanvas.width) flake.x = 0;
+                if (flake.x < 0) flake.x = snowCanvas.width;
+            });
+            requestAnimationFrame(animateSnow);
+        }
+
+        /**
+         * ANIMACIJA KONFETA (Canvas)
+         */
+        const confettiCanvas = document.getElementById('confetti-canvas');
+        const confettiCtx = confettiCanvas.getContext('2d');
+        let confettiParticles = [];
+
+        function resizeConfettiCanvas() {
+            confettiCanvas.width = window.innerWidth;
+            confettiCanvas.height = window.innerHeight;
+        }
+
+        function triggerConfetti(amount = 80) {
+            resizeConfettiCanvas();
+            const colors = ['#facc15', '#ef4444', '#22c55e', '#38bdf8', '#f472b6', '#ffffff'];
+            for (let i = 0; i < amount; i++) {
+                confettiParticles.push({
+                    x: confettiCanvas.width / 2 + (Math.random() - 0.5) * 200,
+                    y: confettiCanvas.height / 2 + (Math.random() - 0.5) * 100,
+                    vx: (Math.random() - 0.5) * 14,
+                    vy: (Math.random() - 0.7) * 14 - 3,
+                    size: Math.random() * 8 + 5,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    rotation: Math.random() * 360,
+                    rotSpeed: (Math.random() - 0.5) * 12,
+                    life: 1.0
+                });
+            }
+        }
+
+        function animateConfetti() {
+            confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            for (let i = confettiParticles.length - 1; i >= 0; i--) {
+                const p = confettiParticles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.35;
+                p.rotation += p.rotSpeed;
+                p.life -= 0.012;
+
+                if (p.life <= 0) {
+                    confettiParticles.splice(i, 1);
+                    continue;
+                }
+
+                confettiCtx.save();
+                confettiCtx.translate(p.x, p.y);
+                confettiCtx.rotate((p.rotation * Math.PI) / 180);
+                confettiCtx.globalAlpha = p.life;
+                confettiCtx.fillStyle = p.color;
+                confettiCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+                confettiCtx.restore();
+            }
+            requestAnimationFrame(animateConfetti);
+        }
+
+        window.addEventListener('resize', () => {
+            resizeSnowCanvas();
+            resizeConfettiCanvas();
+        });
+
+        window.onload = function() {
+            displayCurrentDate();
+            loadProgress();
+            updateCounter();
+            renderCalendar();
+            initSnow();
+            animateSnow();
+            animateConfetti();
+        };
+    </script>
+</body>
+</html>
