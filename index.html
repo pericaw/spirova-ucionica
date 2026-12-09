@@ -42,6 +42,10 @@ h2{margin:0;font-size:clamp(32px,5vw,48px);text-align:center}
 .zvjezdica{background:var(--naglasak);color:var(--tamna);border:4px solid var(--tamna);font-size:24px;font-weight:500;padding:14px 40px;transition:background .3s,transform .2s}
 .poruka{margin:0;font-family:'Baloo 2','Nunito',sans-serif;font-size:28px;min-height:40px}
 footer{background:var(--tamna);color:var(--krem);text-align:center;padding:40px 24px;font-size:18px}
+.skupina{display:flex;flex-direction:column;gap:32px;width:100%;max-width:1100px}
+.kartica.uskoro{background:#fff;border-style:dashed;box-shadow:none;opacity:.8;cursor:default}
+.kartica.uskoro:hover{transform:none;box-shadow:none}
+.kartica.uskoro:hover .ikona{transform:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -61,6 +65,15 @@ footer{background:var(--tamna);color:var(--krem);text-align:center;padding:40px 
 <main>
 <section class="sekcija">
 <h2>Što ćeš danas?</h2>
+<div class="skupina">
+<div class="kartice">
+<a class="kartica" style="background:var(--zelena)" href="zbrajanje.html">
+<div class="ikona">➕</div><h3>Zbrajamo sa Špirom</h3><p>Zbrajamo do 5 uz sličice i šarene konfete.</p></a>
+<div class="kartica uskoro" aria-disabled="true">
+<div class="ikona">🚧</div><h3>Uskoro</h3><p>U izradi – ovdje će biti nova igra.</p></div>
+<div class="kartica uskoro" aria-disabled="true">
+<div class="ikona">🚧</div><h3>Uskoro</h3><p>U izradi – ovdje će biti nova igra.</p></div>
+</div>
 <div class="kartice">
 <a class="kartica" style="background:var(--ruzicasta)" href="https://sparkly-chebakia-89aea6.netlify.app/" target="_blank" rel="noopener">
 <div class="ikona">✏️</div><h3>Pišem slova sa Špirom</h3><p>Vježbamo pisanje slova korak po korak.</p></a>
@@ -68,6 +81,7 @@ footer{background:var(--tamna);color:var(--krem);text-align:center;padding:40px 
 <div class="ikona">🔢</div><h3>Špirove brojke</h3><p>Brojimo zajedno i upoznajemo brojke.</p></a>
 <a class="kartica" style="background:var(--narancasta)" href="https://dazzling-paprenjak-01bc28.netlify.app/" target="_blank" rel="noopener">
 <div class="ikona">📖</div><h3>Učimo čitati sa Špirom</h3><p>Slovo po slovo, do prvih riječi i rečenica.</p></a>
+</div>
 </div>
 </section>
 
