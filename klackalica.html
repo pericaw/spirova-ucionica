@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Matematička klackalica – Špirova učionica</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:"Trebuchet MS",system-ui,sans-serif;background:linear-gradient(#d9f6f5,#fff3e0);min-height:100vh;color:#35405a;user-select:none;-webkit-user-select:none}
+#game,#menu{max-width:560px;margin:0 auto;padding:10px 14px 24px}
+#game{display:none}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.btn{border:0;border-radius:999px;padding:10px 18px;font:800 18px inherit;font-family:inherit;color:#fff;background:#2cc4c0;box-shadow:0 4px 0 #1e9692;cursor:pointer}
+.btn.pk{background:#ff6fa5;box-shadow:0 4px 0 #cc4f80}.btn.or{background:#ff9f43;box-shadow:0 4px 0 #d9792b}
+.btn:active{transform:translateY(3px);box-shadow:none}
+#dots span{display:inline-block;width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #ff9f43;margin:0 2px;vertical-align:middle;text-align:center;font-size:14px;line-height:16px}
+#dots span.on{background:#ffd93d}
+#tray{min-height:68px;margin-top:10px;border:3px dashed #2cc4c0;border-radius:18px;background:#ffffffb0;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:4px;padding:6px}
+.tok{display:inline-block;width:38px;height:38px;font-size:30px;line-height:38px;text-align:center}
+.tok.mv{cursor:grab;touch-action:none}.tok.lift{opacity:.25}
+.tok.ghost{position:fixed;z-index:20;transform:translate(-50%,-60%) scale(1.5);pointer-events:none;filter:drop-shadow(0 6px 4px #0003)}
+#stage{position:relative;height:225px;margin-top:6px}
+#beam{position:absolute;left:1%;right:1%;bottom:36px;height:170px;transform-origin:50% 100%;transition:transform .7s cubic-bezier(.3,1.6,.5,1)}
+#plank{position:absolute;left:0;right:0;bottom:0;height:16px;border-radius:10px;background:linear-gradient(90deg,#ff9f43,#ff6fa5);box-shadow:0 3px 0 #d9792b}
+.pan{position:absolute;bottom:16px;width:50%;display:flex;flex-wrap:wrap;align-content:flex-end;justify-content:center;gap:4px;padding:0 4px 2px}
+#pl{left:0}#pr{right:0}
+.grp{display:flex;flex-wrap:wrap;background:#ffffff99;border-radius:12px;padding:2px 3px;max-width:100%}
+.xph{display:flex;flex-wrap:wrap;justify-content:center;min-width:44px;min-height:44px;border:3px dashed #ff6fa5;border-radius:12px;color:#ff6fa5;font:800 26px/38px inherit;font-family:inherit;padding:1px}
+#fulc{position:absolute;left:50%;bottom:0;transform:translateX(-50%);border-left:36px solid transparent;border-right:36px solid transparent;border-bottom:40px solid #2cc4c0}
+#msg{text-align:center;min-height:28px;font-size:18px;font-weight:700;color:#e0568f;margin:2px 0 6px}
+#eq{text-align:center;font-size:42px;font-weight:800;margin:4px 0}
+.box{display:inline-block;width:58px;height:58px;border:4px solid #ff9f43;border-radius:14px;background:#fff;vertical-align:middle;line-height:50px;color:#1e9692}
+.box.shake{animation:sh .45s}
+@keyframes sh{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+#keys{display:flex;justify-content:center;gap:10px;margin-top:8px}
+.key{width:56px;height:56px;border-radius:50%;border:0;font:800 28px inherit;font-family:inherit;color:#fff;box-shadow:0 4px 0 #0003;cursor:pointer}
+.key:active{transform:translateY(3px);box-shadow:none}
+.key:nth-child(1){background:#ff6fa5}.key:nth-child(2){background:#2cc4c0}.key:nth-child(3){background:#ff9f43}.key:nth-child(4){background:#a77bff}.key:nth-child(5){background:#5bc95b}
+#ov{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:#fffffff0;z-index:30;text-align:center;padding:20px}
+#ov .st{font-size:110px;animation:pop .6s cubic-bezier(.3,1.8,.5,1)}
+#ov h1{font-size:38px;margin:6px 0;color:#e0568f}
+.row{font-size:50px;margin:8px 0}
+.row span{display:inline-block;animation:pop .6s both}
+@keyframes pop{from{transform:scale(0) rotate(-40deg)}to{transform:scale(1) rotate(0)}}
+#cv{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40}
+#menu{text-align:center}
+#menu h1{font-size:42px;margin:8px 0 2px;color:#e0568f}
+#menu p{margin:0 0 16px;font-size:18px}
+#menu .btn{display:block;width:100%;max-width:360px;margin:14px auto;font-size:24px;padding:18px}
+#menu a{color:#1e9692;font-weight:700}
+</style>
+</head>
+<body>
+<div id="menu">
+  <svg viewBox="0 0 250 90" width="240" aria-hidden="true">
+    <circle cx="30" cy="58" r="20" fill="#ff6fa5"/><circle cx="68" cy="58" r="20" fill="#2cc4c0"/>
+    <circle cx="106" cy="58" r="20" fill="#ff9f43"/><circle cx="144" cy="58" r="20" fill="#ff6fa5"/>
+    <circle cx="190" cy="48" r="30" fill="#2cc4c0"/>
+    <circle cx="180" cy="42" r="7" fill="#fff"/><circle cx="202" cy="42" r="7" fill="#fff"/>
+    <circle cx="182" cy="43" r="3" fill="#35405a"/><circle cx="204" cy="43" r="3" fill="#35405a"/>
+    <path d="M180 58q11 10 22 0" stroke="#35405a" stroke-width="3" fill="none" stroke-linecap="round"/>
+  </svg>
+  <h1>Matematička klackalica</h1>
+  <p>Uravnoteži klackalicu i pronađi broj koji nedostaje!</p>
+  <button class="btn" onclick="start('easy')">Lakše<br><small>◻ + 3 = 5</small></button>
+  <button class="btn pk" onclick="start('hard')">Teže<br><small>3 + 1 = ◻ + 2</small></button>
+  <a href="index.html">🏠 Špirova učionica</a>
+</div>
+
+<div id="game">
+  <div class="top">
+    <button class="btn or" onclick="menu()">🏠 Izbornik</button>
+    <div id="dots"></div>
+    <button class="btn" id="snd" onclick="toggleSnd()">🔊</button>
+  </div>
+  <div id="tray"></div>
+  <div id="stage">
+    <div id="beam"><div class="pan" id="pl"></div><div class="pan" id="pr"></div><div id="plank"></div></div>
+    <div id="fulc"></div>
+  </div>
+  <div id="msg"></div>
+  <div id="eq"></div>
+  <div id="keys"></div>
+</div>
+
+<div id="ov"></div>
+<canvas id="cv"></canvas>
+
+<script>
+const $=s=>document.querySelector(s), rnd=n=>Math.floor(Math.random()*n);
+const EM=['❤️','🍎','⭐','🍓','🐞','🌸','🍪','🎈'];
+const STK=['🐶','🐱','🦄','🐼','🐥','🦋','🐢','🦊','🐰','🐻','🐙','🦁'];
+const PRAISE=['Bravo!','Odlično!','Super!','Tako je!','Sjajno!'];
+const SUP=6, TOTAL=5;
+let mode='easy', idx=0, task, dl=0, dr=0, busy=false, won=[], used=new Set(), snd=true, drag=null;
+
+/* ---------- zvuk ---------- */
+let ac;
+function tone(f,d=.15,t='sine',w=0,v=.18){
+  if(!snd)return;
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();
+    const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+w;
+    o.type=t;o.frequency.value=f;o.connect(g);g.connect(ac.destination);
+    g.gain.setValueAtTime(v,s);g.gain.exponentialRampToValueAtTime(.001,s+d);o.start(s);o.stop(s+d+.02);}catch(e){}
+}
+const chime=()=>[523,659,784,1047].forEach((f,i)=>tone(f,.3,'triangle',i*.11));
+const fanfare=()=>[523,659,784,659,784,1047,1319].forEach((f,i)=>tone(f,.35,'triangle',i*.13));
+function toggleSnd(){snd=!snd;$('#snd').textContent=snd?'🔊':'🔇'}
+
+/* ---------- konfete ---------- */
+const cv=$('#cv'),cx=cv.getContext('2d');let parts=[],run=false;
+function confetti(n){
+  cv.width=innerWidth;cv.height=innerHeight;
+  const C=['#ff6fa5','#2cc4c0','#ff9f43','#ffd93d','#a77bff','#5bc95b'];
+  for(let i=0;i<n;i++)parts.push({x:innerWidth/2+(Math.random()-.5)*120,y:innerHeight*.45,vx:(Math.random()-.5)*14,vy:-Math.random()*15-3,s:6+Math.random()*7,c:C[rnd(6)],r:Math.random()*6,vr:(Math.random()-.5)*.4});
+  if(!run){run=true;requestAnimationFrame(step)}
+}
+function step(){
+  cx.clearRect(0,0,cv.width,cv.height);
+  parts.forEach(p=>{p.vy+=.35;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;cx.save();cx.translate(p.x,p.y);cx.rotate(p.r);cx.fillStyle=p.c;cx.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);cx.restore()});
+  parts=parts.filter(p=>p.y<cv.height+20);
+  if(parts.length)requestAnimationFrame(step);else{run=false;cx.clearRect(0,0,cv.width,cv.height)}
+}
+
+/* ---------- zadaci ---------- */
+function make(){
+  let t,k,tries=0;
+  do{
+    let L,R,x;
+    if(mode==='easy'){const n=2+rnd(4),a=1+rnd(n-1);x=n-a;L=rnd(2)?[a,'x']:['x',a];R=[n];}
+    else{const s=3+rnd(3),a=1+rnd(s-1),c=1+rnd(s-1);x=s-c;L=[a,s-a];R=rnd(2)?['x',c]:[c,'x'];}
+    if(rnd(2))[L,R]=[R,L];
+    t={L,R,x,u:L.includes('x')?'L':'R',e:EM[rnd(EM.length)]};
+    k=JSON.stringify([L,R]);
+  }while(used.has(k)&&++tries<60);
+  used.add(k);return t;
+}
+function nextTask(){
+  task=make();dl=dr=0;busy=false;
+  const f=s=>s.map(t=>t==='x'?'<span class="box" id="box"></span>':t).join(' + ');
+  $('#eq').innerHTML=f(task.L)+' = '+f(task.R);
+  render();
+}
+const fx=s=>s.reduce((a,t)=>a+(t==='x'?0:t),0);
+function render(){
+  const e=task.e, tok=src=>`<span class="tok mv" data-src="${src}">${e}</span>`;
+  $('#tray').innerHTML=tok('T').repeat(SUP-dl-dr)||'&nbsp;';
+  const side=(s,key,d)=>s.map(t=>t==='x'
+      ?`<div class="xph">${key===task.u?(d?tok(key).repeat(d):'?'):''}</div>`
+      :`<div class="grp">${`<span class="tok">${e}</span>`.repeat(t)}</div>`).join('')
+      +(key!==task.u?tok(key).repeat(d):'');
+  $('#pl').innerHTML=side(task.L,'L',dl);
+  $('#pr').innerHTML=side(task.R,'R',dr);
+  const cL=fx(task.L)+dl,cR=fx(task.R)+dr;
+  $('#beam').style.transform=`rotate(${Math.max(-15,Math.min(15,(cR-cL)*4))}deg)`;
+  $('#msg').textContent=busy?'':(cL===cR?'Klackalica je u ravnoteži! Koji broj nedostaje? 👇':'Povuci sličice na klackalicu ☝️');
+  $('#dots').innerHTML=Array.from({length:TOTAL},(_,i)=>`<span class="${i<won.length?'on':''}">${i<won.length?'★':''}</span>`).join('');
+}
+function balanced(){return fx(task.L)+dl===fx(task.R)+dr}
+
+/* ---------- povlačenje ---------- */
+document.addEventListener('pointerdown',e=>{
+  const t=e.target.closest('.tok.mv');if(!t||busy)return;
+  e.preventDefault();
+  const g=t.cloneNode(true);g.className='tok ghost';document.body.appendChild(g);
+  drag={src:t.dataset.src,el:t,g,sx:e.clientX,sy:e.clientY,moved:false};
+  t.classList.add('lift');mv(e);tone(440,.08);
+});
+function mv(e){drag.g.style.left=e.clientX+'px';drag.g.style.top=e.clientY+'px';
+  if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>8)drag.moved=true}
+document.addEventListener('pointermove',e=>{if(drag){e.preventDefault();mv(e)}});
+function end(e){
+  if(!drag)return;
+  const d=drag;drag=null;d.g.remove();
+  let tgt;
+  if(!d.moved)tgt=d.src==='T'?task.u:'T';
+  else{
+    const r=$('#stage').getBoundingClientRect();
+    const inS=e.clientX>r.left&&e.clientX<r.right&&e.clientY>r.top-30&&e.clientY<r.bottom+10;
+    tgt=inS?(e.clientX<r.left+r.width/2?'L':'R'):'T';
+  }
+  if(d.src==='L')dl--;if(d.src==='R')dr--;
+  if(tgt==='L')dl++;if(tgt==='R')dr++;
+  tone(tgt==='T'?330:560,.1);
+  render();
+}
+document.addEventListener('pointerup',end);
+document.addEventListener('pointercancel',end);
+
+/* ---------- tipke ---------- */
+$('#keys').innerHTML=[1,2,3,4,5].map(n=>`<button class="key" onclick="pick(${n})">${n}</button>`).join('');
+function pick(n){
+  if(busy||!task)return;
+  const b=$('#box');b.textContent=n;
+  if(n===task.x&&balanced())return win();
+  const msg=(n===task.x)?'Najprije uravnotežimo klackalicu! ⚖️':'Pokušaj ponovno 🙂';
+  $('#msg').textContent=msg;
+  b.classList.add('shake');tone(220,.25,'sawtooth',0,.08);
+  setTimeout(()=>{b.classList.remove('shake');b.textContent=''},650);
+}
+
+/* ---------- nagrade ---------- */
+function win(){
+  busy=true;
+  const s=STK[rnd(STK.length)];won.push(s);
+  render();confetti(80);chime();
+  const ov=$('#ov');
+  ov.innerHTML=`<div class="st">${s}</div><h1>${PRAISE[rnd(PRAISE.length)]}</h1>`;
+  ov.style.display='flex';
+  setTimeout(()=>{ov.style.display='none';
+    if(won.length>=TOTAL)finish();else nextTask();},2300);
+}
+function finish(){
+  confetti(220);setTimeout(()=>confetti(160),500);fanfare();
+  const ov=$('#ov');
+  ov.innerHTML=`<div class="st">🏆</div><h1>Bravo, svih ${TOTAL} zadataka je riješeno!</h1>
+   <div class="row">${won.map((s,i)=>`<span style="animation-delay:${i*.15}s">${s}</span>`).join('')}</div>
+   <button class="btn pk" style="font-size:22px;margin:10px" onclick="start(mode)">Želim još vježbati 🔁</button>
+   <button class="btn or" style="font-size:22px;margin:6px" onclick="menu()">🏠 Izbornik</button>`;
+  ov.style.display='flex';
+}
+
+/* ---------- izbornik ---------- */
+function start(m){
+  mode=m;idx=0;won=[];used=new Set();
+  $('#ov').style.display='none';$('#menu').style.display='none';$('#game').style.display='block';
+  nextTask();
+}
+function menu(){
+  busy=true;$('#ov').style.display='none';$('#game').style.display='none';$('#menu').style.display='block';
+}
+</script>
+</body>
+</html>
